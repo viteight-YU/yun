@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>各場日常管理與生產數據即時成績儀表板</title>
+    <!-- 引入 Tailwind CSS 用於響應式排版 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Chart.js 用於繪製灰階/純黑圖表 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* 全域強制黑白正式報表規範 */
+        :root {
+            --bg-color: #FFFFFF;
+            --text-color: #000000;
+            --border-color: #000000;
+        }
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: "Inter", "Noto Sans TC", "Microsoft JhengHei", Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* 嚴格黑色實線邊框 */
+        .report-box {
+            background-color: #FFFFFF;
+            border: 1px solid #000000;
+            color: #000000;
+        }
+        .report-box-thick {
+            background-color: #FFFFFF;
+            border: 2px solid #000000;
+            color: #000000;
+        }
+
+        /* 表格樣式 */
+        .report-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid #000000;
+        }
+        .report-table th, .report-table td {
+            border: 1px solid #000000;
+            padding: 8px 10px;
+            text-align: right;
+            font-size: 14px;
+        }
+        .report-table th {
+            font-weight: 700;
+            text-align: center;
+            border-bottom: 2px solid #000000;
+            background-color: #FFFFFF;
+        }
+        .report-table td.text-left {
+            text-align: left;
+        }
+        .report-table td.text-center {
+            text-align: center;
+        }
+        .report-table tr.total-row td {
+            font-weight: 700;
+            border-top: 2px solid #000000;
+        }
+
+        /* 按鈕樣式（無彩色、僅黑白反轉） */
+        .btn-report {
+            background-color: #FFFFFF;
+            color: #000000;
+            border: 1px solid #000000;
+            padding: 8px 16px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.15s, color 0.15s;
+        }
+        .btn-report:hover {
+            background-color: #000000;
+            color: #FFFFFF;
+        }
+
+        /* 分頁按鈕 */
+        .tab-btn {
+            background-color: #FFFFFF;
+            color: #000000;
+            border: 1px solid #000000;
+            border-bottom: none;
+            padding: 10px 20px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .tab-btn.active {
+            background-color: #000000;
+            color: #FFFFFF;
+        }
+
+        /* 表單元件 */
+        .report-input {
+            background-color: #FFFFFF;
+            color: #000000;
+            border: 1px solid #000000;
+            padding: 6px 10px;
+            font-size: 14px;
+            outline: none;
+        }
+        .report-input:focus {
+            border-width: 2px;
+        }
+
+        /* 列印樣式最佳化 (A4 黑白報表留存) */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 12mm;
+            }
+            body {
+                background-color: #FFFFFF !important;
+                color: #000000 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .tab-content {
+                display: block !important;
+                margin-bottom: 24px;
+                page-break-inside: avoid;
+            }
+            .report-container {
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .chart-container {
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen p-3 sm:p-6">
+    <div class="report-container max-w-7xl mx-auto">
+        
+        <!-- 1. 頂部標題列 -->
+        <header class="report-box-thick p-4 sm:p-6 mb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold tracking-wide">各場日常管理與生產數據即時成績儀表板</h1>
+                <p class="text-sm mt-1">資料基準日期：<span class="font-bold">2026-12-20</span> ｜ 報表格式：正式黑白列印留存版</p>
+            </div>
+            <div class="flex flex-wrap gap-2 no-print">
+                <button onclick="window.print()" class="btn-report">列印／匯出 PDF (A4)</button>
+                <button onclick="exportToCSV()" class="btn-report">匯出總表 CSV</button>
+            </div>
+        </header>
+
+        <!-- 2. 頂部 KPI 總覽卡片（4張） -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+            <div class="report-box p-4 flex flex-col justify-between">
+                <span class="text-xs font-bold tracking-wider uppercase border-b border-black pb-1">母豬總在養頭數</span>
+                <div class="mt-3 flex items-baseline gap-1">
+                    <span class="text-3xl font-bold" id="kpi-total-sows">1,299</span>
+                    <span class="text-sm font-bold">頭</span>
+                </div>
+            </div>
+            <div class="report-box p-4 flex flex-col justify-between">
+                <span class="text-xs font-bold tracking-wider uppercase border-b border-black pb-1">保育肉豬總在養頭數</span>
+                <div class="mt-3 flex items-baseline gap-1">
+                    <span class="text-3xl font-bold" id="kpi-total-nursery">19,870</span>
+                    <span class="text-sm font-bold">頭</span>
+                </div>
+            </div>
+            <div class="report-box p-4 flex flex-col justify-between">
+                <span class="text-xs font-bold tracking-wider uppercase border-b border-black pb-1">保育肉豬整體平均育成率</span>
+                <div class="mt-3 flex items-baseline gap-1">
+                    <span class="text-3xl font-bold" id="kpi-avg-survival">97.7</span>
+                    <span class="text-sm font-bold">%</span>
+                </div>
+            </div>
+            <div class="report-box p-4 flex flex-col justify-between">
+                <span class="text-xs font-bold tracking-wider uppercase border-b border-black pb-1">納管場別總數</span>
+                <div class="mt-3 flex items-baseline gap-1">
+                    <span class="text-xl sm:text-2xl font-bold">5 母豬場 / 9 保育肉豬場</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 切換分頁導覽列 -->
+        <nav class="flex flex-wrap gap-1 border-b-2 border-black mb-5 no-print" id="tab-nav">
+            <button class="tab-btn active" data-tab="tab-overview">總覽儀表板</button>
+            <button class="tab-btn" data-tab="tab-sow">母豬場成績明細</button>
+            <button class="tab-btn" data-tab="tab-nursery">保育／肉豬場成績明細</button>
+        </nav>
+
+        <!-- 分頁 A：總覽儀表板 -->
+        <main id="tab-overview" class="tab-content block">
+            <!-- 圖表區 -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+                <!-- 左側圖表：各母豬場最新在養頭數比較 -->
+                <div class="report-box p-4 chart-container">
+                    <h2 class="text-base font-bold border-b border-black pb-2 mb-3">各母豬場最新在養頭數比較（頭）</h2>
+                    <div class="relative w-full" style="height: 280px;">
+                        <canvas id="overviewSowChart"></canvas>
+                    </div>
+                </div>
+                <!-- 右側圖表：各保育／肉豬場育成率(%)比較 -->
+                <div class="report-box p-4 chart-container">
+                    <h2 class="text-base font-bold border-b border-black pb-2 mb-3">各保育／肉豬場育成率(%)比較（含95%目標參考虛線）</h2>
+                    <div class="relative w-full" style="height: 280px;">
+                        <canvas id="overviewNurseryChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 下方簡表：快速成績一覽 -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+                <div class="report-box p-4">
+                    <h3 class="text-base font-bold mb-3">母豬場快速成績一覽</h3>
+                    <div class="overflow-x-auto">
+                        <table class="report-table" id="overview-sow-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-left">場名</th>
+                                    <th>總母豬數</th>
+                                    <th>分娩數</th>
+                                    <th>均總仔</th>
+                                    <th>均活仔</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="report-box p-4">
+                    <h3 class="text-base font-bold mb-3">保育／肉豬場快速成績一覽</h3>
+                    <div class="overflow-x-auto">
+                        <table class="report-table" id="overview-nursery-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-left">場名</th>
+                                    <th>批次數</th>
+                                    <th>最新存欄</th>
+                                    <th>累計死亡</th>
+                                    <th>育成率(%)</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 數據匯入預留區 -->
+            <section class="report-box p-4" style="border-style: dashed; border-width: 2px;">
+                <h3 class="text-sm font-bold mb-1">【數據匯入預留區】</h3>
+                <p class="text-sm leading-relaxed">
+                    提示：本儀表板目前已內嵌「2026-12-20」基準之真實生產數據。未來若要更新報表，只需重新上傳 Excel 檔案或將最新數據貼入網頁原始碼中之 <code>sowFarms</code> 與 <code>nurseryFarms</code> JSON 陣列，即可即時刷新所有表格與圖表。
+                </p>
+            </section>
+        </main>
+
+        <!-- 分頁 B：母豬場成績明細 -->
+        <section id="tab-sow" class="tab-content hidden">
+            <div class="report-box p-4 mb-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-black pb-3 mb-4">
+                    <h2 class="text-lg font-bold">母豬場成績明細</h2>
+                    <div class="flex items-center gap-2 no-print">
+                        <label for="sow-filter" class="text-sm font-bold">篩選場別：</label>
+                        <select id="sow-filter" class="report-input">
+                            <option value="全部">全部</option>
+                            <option value="文政場">文政場</option>
+                            <option value="秉豐場">秉豐場</option>
+                            <option value="上春(黃楷臣)場">上春(黃楷臣)場</option>
+                            <option value="鄉福場">鄉福場</option>
+                            <option value="易畜場">易畜場</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 明細表格 -->
+                <div class="overflow-x-auto mb-6">
+                    <table class="report-table" id="detail-sow-table">
+                        <thead>
+                            <tr>
+                                <th class="text-left">場名</th>
+                                <th class="text-center">資料日期</th>
+                                <th>全場總母豬數</th>
+                                <th>最新一批分娩母豬數</th>
+                                <th>均總仔數</th>
+                                <th>均活仔數</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <!-- 比較圖：均總仔數 vs 均活仔數 -->
+                <div class="report-box p-4 chart-container">
+                    <h3 class="text-base font-bold border-b border-black pb-2 mb-3">各母豬場比較圖（均總仔數 vs 均活仔數）</h3>
+                    <div class="relative w-full" style="height: 300px;">
+                        <canvas id="sowDetailChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 分頁 C：保育／肉豬場成績明細 -->
+        <section id="tab-nursery" class="tab-content hidden">
+            <div class="report-box p-4 mb-4">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-black pb-3 mb-4">
+                    <h2 class="text-lg font-bold">保育／肉豬場成績明細</h2>
+                    <div class="flex flex-wrap items-center gap-2 no-print">
+                        <input type="text" id="nursery-search" class="report-input" placeholder="搜尋場名...">
+                        <label for="nursery-filter" class="text-sm font-bold">篩選場別：</label>
+                        <select id="nursery-filter" class="report-input">
+                            <option value="全部">全部</option>
+                            <option value="易畜">易畜</option>
+                            <option value="寶田">寶田</option>
+                            <option value="文政">文政</option>
+                            <option value="萬福">萬福</option>
+                            <option value="聖賢">聖賢</option>
+                            <option value="家洪">家洪</option>
+                            <option value="後庄保育">後庄保育</option>
+                            <option value="後庄肉豬">後庄肉豬</option>
+                            <option value="秉豐">秉豐</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 明細表格 -->
+                <div class="overflow-x-auto">
+                    <table class="report-table" id="detail-nursery-table">
+                        <thead>
+                            <tr>
+                                <th class="text-left">場名</th>
+                                <th>批次數</th>
+                                <th>期初總頭數</th>
+                                <th>期末/最新存欄頭數</th>
+                                <th>累計移出/出售</th>
+                                <th>累計死亡(D)</th>
+                                <th>育成率(%)</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- 頁尾註記 -->
+        <footer class="text-xs text-center mt-6 pt-3 border-t border-black">
+            各場日常管理與生產數據即時成績儀表板 ｜ 基準日期：2026-12-20 ｜ 僅供內部管理與正式報表留存
+        </footer>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 內嵌從 Excel 彙整的真實數據
+        // ==========================================
+        const sowFarms = [
+            { name: '文政場', date: '2026-12-20', totalSows: 230, farrowSows: 1, totalBornAvg: 13.00, liveBornAvg: 0.00 },
+            { name: '秉豐場', date: '2026-12-20', totalSows: 307, farrowSows: 35, totalBornAvg: 14.34, liveBornAvg: 12.37 },
+            { name: '上春(黃楷臣)場', date: '2026-12-20', totalSows: 542, farrowSows: 61, totalBornAvg: 14.92, liveBornAvg: 12.79 },
+            { name: '鄉福場', date: '2026-12-20', totalSows: 214, farrowSows: 29, totalBornAvg: 15.21, liveBornAvg: 13.34 },
+            { name: '易畜場', date: '2026-12-20', totalSows: 6, farrowSows: 3, totalBornAvg: 17.67, liveBornAvg: 16.00 }
+        ];
+
+        const nurseryFarms = [
+            { name: '易畜', batches: 8, init: 1682, current: 802, sellOut: 778, dead: 26, survival: 98.5 },
+            { name: '寶田', batches: 19, init: 3895, current: 2366, sellOut: 1287, dead: 62, survival: 98.6 },
+            { name: '文政', batches: 25, init: 5994, current: 3178, sellOut: 1154, dead: 293, survival: 95.8 },
+            { name: '萬福', batches: 4, init: 2318, current: 1745, sellOut: 528, dead: 22, survival: 99.3 },
+            { name: '聖賢', batches: 4, init: 2688, current: 2012, sellOut: 641, dead: 21, survival: 99.2 },
+            { name: '家洪', batches: 7, init: 3860, current: 2485, sellOut: 803, dead: 81, survival: 98.2 },
+            { name: '後庄保育', batches: 5, init: 2911, current: 1330, sellOut: 1326, dead: 97, survival: 96.7 },
+            { name: '後庄肉豬', batches: 7, init: 3281, current: 2452, sellOut: 758, dead: 57, survival: 98.6 },
+            { name: '秉豐', batches: 16, init: 5441, current: 3500, sellOut: 1072, dead: 178, survival: 97.4 }
+        ];
+
+        // 數字千分位格式化
+        const fmtNum = (n) => Number(n).toLocaleString('zh-TW');
+        const fmtDec = (n, d = 2) => Number(n).toFixed(d);
+
+        // Chart.js 實例儲存
+        let overviewSowChartInstance = null;
+        let overviewNurseryChartInstance = null;
+        let sowDetailChartInstance = null;
+
+        // 全域 Chart.js 黑白報表預設值
+        Chart.defaults.color = '#000000';
+        Chart.defaults.borderColor = '#000000';
+        Chart.defaults.font.family = '"Inter", "Noto Sans TC", "Microsoft JhengHei", Arial, sans-serif';
+
+        // ==========================================
+        // 2. 渲染表格函式
+        // ==========================================
+        function renderOverviewTables() {
+            // 母豬場簡表
+            const sowTbody = document.querySelector('#overview-sow-table tbody');
+            sowTbody.innerHTML = sowFarms.map(f => `
+                <tr>
+                    <td class="text-left font-bold">${f.name}</td>
+                    <td>${fmtNum(f.totalSows)}</td>
+                    <td>${fmtNum(f.farrowSows)}</td>
+                    <td>${fmtDec(f.totalBornAvg, 2)}</td>
+                    <td>${fmtDec(f.liveBornAvg, 2)}</td>
+                </tr>
+            `).join('');
+
+            // 保育／肉豬場簡表
+            const nurseryTbody = document.querySelector('#overview-nursery-table tbody');
+            nurseryTbody.innerHTML = nurseryFarms.map(f => `
+                <tr>
+                    <td class="text-left font-bold">${f.name}</td>
+                    <td>${fmtNum(f.batches)}</td>
+                    <td>${fmtNum(f.current)}</td>
+                    <td>${fmtNum(f.dead)}</td>
+                    <td class="font-bold">${fmtDec(f.survival, 1)}%</td>
+                </tr>
+            `).join('');
+        }
+
+        function renderSowDetailTable(filterVal = '全部') {
+            const filtered = filterVal === '全部' ? sowFarms : sowFarms.filter(f => f.name === filterVal);
+            const tbody = document.querySelector('#detail-sow-table tbody');
+            
+            let sumSows = 0, sumFarrow = 0;
+            let rowsHtml = filtered.map(f => {
+                sumSows += f.totalSows;
+                sumFarrow += f.farrowSows;
+                return `
+                    <tr>
+                        <td class="text-left font-bold">${f.name}</td>
+                        <td class="text-center">${f.date}</td>
+                        <td>${fmtNum(f.totalSows)}</td>
+                        <td>${fmtNum(f.farrowSows)}</td>
+                        <td>${fmtDec(f.totalBornAvg, 2)}</td>
+                        <td>${fmtDec(f.liveBornAvg, 2)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            if (filtered.length > 1) {
+                const avgTotal = (filtered.reduce((a, b) => a + b.totalBornAvg, 0) / filtered.length);
+                const avgLive = (filtered.reduce((a, b) => a + b.liveBornAvg, 0) / filtered.length);
+                rowsHtml += `
+                    <tr class="total-row">
+                        <td class="text-left">合計／簡單平均</td>
+                        <td class="text-center">-</td>
+                        <td>${fmtNum(sumSows)}</td>
+                        <td>${fmtNum(sumFarrow)}</td>
+                        <td>${fmtDec(avgTotal, 2)}</td>
+                        <td>${fmtDec(avgLive, 2)}</td>
+                    </tr>
+                `;
+            }
+            tbody.innerHTML = rowsHtml;
+
+            // 同步更新比較圖
+            renderSowDetailChart(filtered);
+        }
+
+        function renderNurseryDetailTable(filterVal = '全部', searchVal = '') {
+            const kw = searchVal.trim().toLowerCase();
+            const filtered = nurseryFarms.filter(f => {
+                const matchSelect = (filterVal === '全部' || f.name === filterVal);
+                const matchSearch = (kw === '' || f.name.toLowerCase().includes(kw));
+                return matchSelect && matchSearch;
+            });
+
+            const tbody = document.querySelector('#detail-nursery-table tbody');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 font-bold">查無符合條件之場別資料</td></tr>`;
+                return;
+            }
+
+            let sumBatches = 0, sumInit = 0, sumCurrent = 0, sumSell = 0, sumDead = 0;
+            let rowsHtml = filtered.map(f => {
+                sumBatches += f.batches;
+                sumInit += f.init;
+                sumCurrent += f.current;
+                sumSell += f.sellOut;
+                sumDead += f.dead;
+                return `
+                    <tr>
+                        <td class="text-left font-bold">${f.name}</td>
+                        <td>${fmtNum(f.batches)}</td>
+                        <td>${fmtNum(f.init)}</td>
+                        <td>${fmtNum(f.current)}</td>
+                        <td>${fmtNum(f.sellOut)}</td>
+                        <td>${fmtNum(f.dead)}</td>
+                        <td class="font-bold">${fmtDec(f.survival, 1)}%</td>
+                    </tr>
+                `;
+            }).join('');
+
+            if (filtered.length > 1) {
+                const avgSurv = filtered.reduce((a, b) => a + b.survival, 0) / filtered.length;
+                rowsHtml += `
+                    <tr class="total-row">
+                        <td class="text-left">合計／平均</td>
+                        <td>${fmtNum(sumBatches)}</td>
+                        <td>${fmtNum(sumInit)}</td>
+                        <td>${fmtNum(sumCurrent)}</td>
+                        <td>${fmtNum(sumSell)}</td>
+                        <td>${fmtNum(sumDead)}</td>
+                        <td>${fmtDec(avgSurv, 1)}%</td>
+                    </tr>
+                `;
+            }
+            tbody.innerHTML = rowsHtml;
+        }
+
+        // ==========================================
+        // 3. 繪製 Chart.js 灰階／純黑圖表
+        // ==========================================
+        function renderOverviewCharts() {
+            // 左側圖表：各母豬場最新在養頭數比較
+            const ctxSow = document.getElementById('overviewSowChart').getContext('2d');
+            if (overviewSowChartInstance) overviewSowChartInstance.destroy();
+            overviewSowChartInstance = new Chart(ctxSow, {
+                type: 'bar',
+                data: {
+                    labels: sowFarms.map(f => f.name),
+                    datasets: [{
+                        label: '在養母豬數 (頭)',
+                        data: sowFarms.map(f => f.totalSows),
+                        backgroundColor: '#000000',
+                        borderColor: '#000000',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#000000',
+                            titleColor: '#FFFFFF',
+                            bodyColor: '#FFFFFF',
+                            cornerRadius: 0
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            border: { color: '#000000', width: 1 }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#CCCCCC', borderDash: [3, 3] },
+                            border: { color: '#000000', width: 1 }
+                        }
+                    }
+                }
+            });
+
+            // 右側圖表：各保育／肉豬場育成率(%)比較（含95%目標參考虛線）
+            const ctxNursery = document.getElementById('overviewNurseryChart').getContext('2d');
+            if (overviewNurseryChartInstance) overviewNurseryChartInstance.destroy();
+            overviewNurseryChartInstance = new Chart(ctxNursery, {
+                type: 'bar',
+                data: {
+                    labels: nurseryFarms.map(f => f.name),
+                    datasets: [
+                        {
+                            type: 'bar',
+                            label: '育成率 (%)',
+                            data: nurseryFarms.map(f => f.survival),
+                            backgroundColor: '#333333',
+                            borderColor: '#000000',
+                            borderWidth: 1,
+                            order: 2
+                        },
+                        {
+                            type: 'line',
+                            label: '95% 目標參考線',
+                            data: nurseryFarms.map(() => 95),
+                            borderColor: '#000000',
+                            borderWidth: 2,
+                            borderDash: [6, 4],
+                            pointRadius: 0,
+                            fill: false,
+                            order: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: { boxWidth: 16, font: { weight: 'bold' } }
+                        },
+                        tooltip: {
+                            backgroundColor: '#000000',
+                            titleColor: '#FFFFFF',
+                            bodyColor: '#FFFFFF',
+                            cornerRadius: 0
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            border: { color: '#000000', width: 1 }
+                        },
+                        y: {
+                            min: 90,
+                            max: 100,
+                            grid: { color: '#CCCCCC', borderDash: [3, 3] },
+                            border: { color: '#000000', width: 1 },
+                            ticks: {
+                                callback: (v) => v + '%'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderSowDetailChart(dataList) {
+            const ctx = document.getElementById('sowDetailChart').getContext('2d');
+            if (sowDetailChartInstance) sowDetailChartInstance.destroy();
+            sowDetailChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: dataList.map(f => f.name),
+                    datasets: [
+                        {
+                            label: '均總仔數',
+                            data: dataList.map(f => f.totalBornAvg),
+                            backgroundColor: '#000000',
+                            borderColor: '#000000',
+                            borderWidth: 1
+                        },
+                        {
+                            label: '均活仔數',
+                            data: dataList.map(f => f.liveBornAvg),
+                            backgroundColor: '#FFFFFF',
+                            borderColor: '#000000',
+                            borderWidth: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: { font: { weight: 'bold' } }
+                        },
+                        tooltip: {
+                            backgroundColor: '#000000',
+                            titleColor: '#FFFFFF',
+                            bodyColor: '#FFFFFF',
+                            cornerRadius: 0
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            border: { color: '#000000', width: 1 }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#CCCCCC', borderDash: [3, 3] },
+                            border: { color: '#000000', width: 1 }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // 4. 匯出總表 CSV (支援中文 Excel BOM)
+        // ==========================================
+        function exportToCSV() {
+            const lines = [];
+            lines.push('【母豬場日常管理與生產數據】基準日期：2026-12-20');
+            lines.push('場名,資料日期,全場總母豬數,最新一批分娩母豬數,均總仔數,均活仔數');
+            sowFarms.forEach(f => {
+                lines.push(`${f.name},${f.date},${f.totalSows},${f.farrowSows},${f.totalBornAvg.toFixed(2)},${f.liveBornAvg.toFixed(2)}`);
+            });
+
+            lines.push('');
+            lines.push('【保育／肉豬場日常管理與生產數據】基準日期：2026-12-20');
+            lines.push('場名,批次數,期初總頭數,期末/最新存欄頭數,累計移出/出售,累計死亡(D),育成率(%)');
+            nurseryFarms.forEach(f => {
+                lines.push(`${f.name},${f.batches},${f.init},${f.current},${f.sellOut},${f.dead},${f.survival.toFixed(1)}%`);
+            });
+
+            const csvContent = '\uFEFF' + lines.join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('href', url);
+            a.setAttribute('download', '各場日常管理與生產數據總表_2026-12-20.csv');
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // ==========================================
+        // 5. 初始化與事件綁定
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            // 渲染初始表格與圖表
+            renderOverviewTables();
+            renderOverviewCharts();
+            renderSowDetailTable('全部');
+            renderNurseryDetailTable('全部', '');
+
+            // 分頁切換
+            const tabBtns = document.querySelectorAll('.tab-btn');
+            const tabContents = document.querySelectorAll('.tab-content');
+            tabBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    tabBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    const targetId = btn.getAttribute('data-tab');
+                    tabContents.forEach(c => {
+                        if (c.id === targetId) {
+                            c.classList.remove('hidden');
+                            c.classList.add('block');
+                        } else {
+                            c.classList.remove('block');
+                            c.classList.add('hidden');
+                        }
+                    });
+                });
+            });
+
+            // 母豬場篩選
+            document.getElementById('sow-filter').addEventListener('change', (e) => {
+                renderSowDetailTable(e.target.value);
+            });
+
+            // 保育／肉豬場篩選與搜尋
+            const nurseryFilter = document.getElementById('nursery-filter');
+            const nurserySearch = document.getElementById('nursery-search');
+            const updateNursery = () => {
+                renderNurseryDetailTable(nurseryFilter.value, nurserySearch.value);
+            };
+            nurseryFilter.addEventListener('change', updateNursery);
+            nurserySearch.addEventListener('input', updateNursery);
+        });
+    </script>
+</body>
+</html>
