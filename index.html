@@ -1,847 +1,601 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>畜牧場生產數據即時儀表板</title>
-    <!-- 引入 Tailwind CSS 用於響應式排版 -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        /* 全域強制黑白正式報表規範 */
-        :root {
-            --bg-color: #FFFFFF;
-            --text-color: #000000;
-            --border-color: #000000;
-        }
-        body {
-            background-color: var(--bg-color);
-            color: var(--text-color);
-            font-family: "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", Arial, sans-serif;
-            margin: 0;
-            padding: 0;
-            -webkit-font-smoothing: antialiased;
-        }
-
-        /* 黑色實線邊框卡片 */
-        .report-box {
-            background-color: #FFFFFF;
-            border: 1px solid #000000;
-            color: #000000;
-        }
-        .report-box-thick {
-            background-color: #FFFFFF;
-            border: 2px solid #000000;
-            color: #000000;
-        }
-
-        /* 報表表格樣式：純白底、純黑字、1px 實線邊框 */
-        .report-table {
-            width: 100%;
-            border-collapse: collapse;
-            border: 1px solid #000000;
-            background-color: #FFFFFF;
-        }
-        .report-table th, .report-table td {
-            border: 1px solid #000000;
-            padding: 6px 8px;
-            font-size: 13px;
-            color: #000000;
-            background-color: #FFFFFF;
-            vertical-align: middle;
-        }
-        .report-table th {
-            font-weight: 700;
-            text-align: center;
-            border-bottom: 2px solid #000000;
-            white-space: nowrap;
-        }
-        .report-table td.num {
-            text-align: right;
-            font-variant-numeric: tabular-nums;
-        }
-        .report-table td.center {
-            text-align: center;
-        }
-        .report-table td.left {
-            text-align: left;
-        }
-        .report-table tr.summary-row td {
-            font-weight: 700;
-            border-top: 2px solid #000000;
-        }
-
-        /* 按鈕樣式：僅使用黑白反轉 */
-        .btn-report {
-            background-color: #FFFFFF;
-            color: #000000;
-            border: 1px solid #000000;
-            padding: 7px 14px;
-            font-size: 13px;
-            font-weight: 700;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            transition: background-color 0.15s, color 0.15s;
-        }
-        .btn-report:hover {
-            background-color: #000000;
-            color: #FFFFFF;
-        }
-
-        /* 分頁切換按鈕 */
-        .tab-btn {
-            background-color: #FFFFFF;
-            color: #000000;
-            border: 2px solid #000000;
-            padding: 10px 24px;
-            font-size: 15px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: background-color 0.15s, color 0.15s;
-        }
-        .tab-btn.active {
-            background-color: #000000;
-            color: #FFFFFF;
-        }
-
-        /* 表單元件 */
-        .report-input {
-            background-color: #FFFFFF;
-            color: #000000;
-            border: 1px solid #000000;
-            padding: 6px 10px;
-            font-size: 13px;
-            outline: none;
-        }
-        .report-input:focus {
-            border-width: 2px;
-        }
-
-        /* A4 黑白列印最佳化 */
-        @media print {
-            @page {
-                size: A4 portrait;
-                margin: 10mm;
-            }
-            body {
-                background-color: #FFFFFF !important;
-                color: #000000 !important;
-            }
-            .no-print {
-                display: none !important;
-            }
-            .report-container {
-                max-width: 100% !important;
-                padding: 0 !important;
-                margin: 0 !important;
-            }
-            .report-box, .report-box-thick {
-                break-inside: avoid;
-                page-break-inside: avoid;
-                margin-bottom: 12px !important;
-            }
-            .report-table th, .report-table td {
-                padding: 4px 5px !important;
-                font-size: 11px !important;
-            }
-            .report-table thead {
-                display: table-header-group;
-            }
-            .report-table tr {
-                break-inside: avoid;
-                page-break-inside: avoid;
-            }
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>旭聯合作顧問有限公司｜母豬場與保育肉豬場即時儀表板</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #FFFFFF;
+      color: #000000;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .container { max-width: 1320px; margin: 0 auto; }
+    header.report-header {
+      border-bottom: 2px solid #000000;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+    }
+    h1 { margin: 0; font-size: 22px; font-weight: 700; }
+    .meta { font-size: 12px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+      padding: 10px;
+      border: 1px solid #000000;
+      background: #FFFFFF;
+    }
+    .toolbar input[type="text"],
+    .toolbar select {
+      border: 1px solid #000000;
+      background: #FFFFFF;
+      color: #000000;
+      padding: 6px 8px;
+      font-size: 13px;
+    }
+    .url-input { min-width: 260px; flex: 1; }
+    button {
+      border: 1px solid #000000;
+      background: #FFFFFF;
+      color: #000000;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.active { background: #000000; color: #FFFFFF; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .status-bar {
+      border: 1px solid #000000;
+      padding: 8px 10px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      background: #FFFFFF;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      border: 1px solid #000000;
+      padding: 10px 12px;
+      background: #FFFFFF;
+    }
+    .kpi-label { font-size: 12px; }
+    .kpi-value { font-size: 22px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .farm-card {
+      border: 1px solid #000000;
+      padding: 12px;
+      margin-bottom: 14px;
+      background: #FFFFFF;
+    }
+    .farm-card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      border-bottom: 1px solid #000000;
+      padding-bottom: 4px;
+    }
+    .status-line { font-size: 13px; margin-bottom: 6px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+      background: #FFFFFF;
+    }
+    th, td {
+      border: 1px solid #000000;
+      padding: 6px 8px;
+      text-align: left;
+      font-size: 13px;
+    }
+    th { font-weight: 700; cursor: pointer; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .alert-flag { font-weight: 700; text-decoration: underline; }
+    details.endpoint-box {
+      border: 1px solid #000000;
+      padding: 8px 10px;
+      margin-bottom: 12px;
+      background: #FFFFFF;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { padding: 0; }
+      .farm-card, table { break-inside: avoid; }
+    }
+  </style>
 </head>
-<body class="min-h-screen p-3 sm:p-5">
-    <div class="report-container max-w-7xl mx-auto">
+<body>
+  <div class="container">
+    <header class="report-header">
+      <div>
+        <h1>母豬場與保育肉豬場即時成績儀表板</h1>
+        <div class="meta">旭聯合作顧問有限公司｜雙端點雲端同步報表</div>
+      </div>
+      <div class="meta" id="syncTime">最後同步：--</div>
+    </header>
 
-        <!-- 頂部標題與操作按鈕 -->
-        <header class="report-box-thick p-4 sm:p-5 mb-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-            <div>
-                <h1 class="text-xl sm:text-2xl font-bold tracking-wide">畜牧場生產數據即時儀表板</h1>
-                <p class="text-xs sm:text-sm mt-1">
-                    資料基準日：<span class="font-bold">2026-12-20</span> ｜ 目前檢視頁面：<span id="current-page-label" class="font-bold">母豬場</span>
-                </p>
-            </div>
-            <div class="flex flex-wrap gap-2 no-print">
-                <button onclick="exportCurrentTabCSV()" class="btn-report">匯出當前頁 CSV (UTF-8 BOM)</button>
-                <button onclick="window.print()" class="btn-report">列印黑白報表</button>
-            </div>
-        </header>
-
-        <!-- 兩大主要分頁切換 -->
-        <nav class="flex flex-wrap gap-2 mb-5 no-print" aria-label="主要分頁切換">
-            <button id="tab-btn-sow" class="tab-btn active" onclick="switchTab('sow')">母豬場</button>
-            <button id="tab-btn-nursery" class="tab-btn" onclick="switchTab('nursery')">保育肉豬場</button>
-        </nav>
-
-        <!-- 提示訊息框（取代 alert） -->
-        <div id="status-banner" class="hidden report-box-thick p-3 mb-4 text-sm font-bold flex items-center justify-between no-print">
-            <span id="status-banner-text"></span>
-            <button onclick="hideBanner()" class="btn-report py-1 px-3 text-xs">關閉</button>
-        </div>
-
-        <!-- ============================================== -->
-        <!-- 【分頁一：母豬場】 -->
-        <!-- ============================================== -->
-        <main id="panel-sow">
-            <!-- 全場即時合計 KPI 卡片 -->
-            <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-                <div class="report-box p-4 flex flex-col justify-between">
-                    <div class="text-xs font-bold border-b border-black pb-1">五場總母豬數（含女豬）</div>
-                    <div class="mt-2">
-                        <span class="text-3xl font-bold">1,299</span>
-                        <span class="text-sm font-bold ml-1">頭</span>
-                    </div>
-                </div>
-                <div class="report-box p-4 flex flex-col justify-between">
-                    <div class="text-xs font-bold border-b border-black pb-1">已配種母豬數</div>
-                    <div class="mt-2">
-                        <span class="text-3xl font-bold">852</span>
-                        <span class="text-sm font-bold ml-1">頭</span>
-                    </div>
-                </div>
-                <div class="report-box p-4 flex flex-col justify-between">
-                    <div class="text-xs font-bold border-b border-black pb-1">哺乳母豬數</div>
-                    <div class="mt-2">
-                        <span class="text-3xl font-bold">205</span>
-                        <span class="text-sm font-bold ml-1">頭</span>
-                    </div>
-                </div>
-                <div class="report-box p-4 flex flex-col justify-between">
-                    <div class="text-xs font-bold border-b border-black pb-1">新女豬總數</div>
-                    <div class="mt-2">
-                        <span class="text-3xl font-bold">183</span>
-                        <span class="text-sm font-bold ml-1">頭</span>
-                    </div>
-                </div>
-            </section>
-
-            <!-- 五個母豬場獨立結構化卡片容器 -->
-            <section id="sow-cards-container" class="flex flex-col gap-4"></section>
-        </main>
-
-        <!-- ============================================== -->
-        <!-- 【分頁二：保育肉豬場】 -->
-        <!-- ============================================== -->
-        <main id="panel-nursery" class="hidden">
-            <!-- 各場即時彙總表 -->
-            <section class="report-box p-4 mb-5">
-                <h2 class="text-base sm:text-lg font-bold border-b-2 border-black pb-2 mb-3">各保育／肉豬場即時彙總（9 場）</h2>
-                <div class="overflow-x-auto">
-                    <table class="report-table" id="nursery-summary-table">
-                        <thead>
-                            <tr>
-                                <th class="text-left">場別</th>
-                                <th>總批次數</th>
-                                <th>總入舍/期初頭數</th>
-                                <th>目前現存頭數</th>
-                                <th>已出售/移出頭數</th>
-                                <th>累計淘汰(D)</th>
-                                <th>場別存活率(%)</th>
-                            </tr>
-                        </thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
-            </section>
-
-            <!-- 篩選、搜尋與上傳 JSON 控制列 -->
-            <section class="report-box p-4 mb-5">
-                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 border-b-2 border-black pb-2 mb-3">
-                    <div>
-                        <h2 class="text-base sm:text-lg font-bold">各批次即時存活率與現存明細</h2>
-                        <p class="text-xs mt-1">註：存活率低於 95.0% 之批次以<strong>粗體並加註 *</strong> 警示。</p>
-                    </div>
-                    <div class="text-xs font-bold">
-                        目前顯示：<span id="nursery-display-count">0</span> 筆（資料庫總計：<span id="nursery-total-count">0</span> 筆）
-                    </div>
-                </div>
-
-                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4 pb-3 border-b border-black no-print">
-                    <div class="flex flex-wrap items-center gap-3">
-                        <div class="flex items-center gap-1">
-                            <label for="nursery-farm-filter" class="text-xs font-bold">場別：</label>
-                            <select id="nursery-farm-filter" class="report-input">
-                                <option value="全部">全部場別</option>
-                            </select>
-                        </div>
-                        <div class="flex items-center gap-1">
-                            <label for="nursery-search-input" class="text-xs font-bold">關鍵字：</label>
-                            <input type="text" id="nursery-search-input" class="report-input w-44 sm:w-56" placeholder="搜尋批次、欄位、來源...">
-                        </div>
-                        <label class="flex items-center gap-1.5 text-xs font-bold cursor-pointer select-none">
-                            <input type="checkbox" id="nursery-only-current" class="w-4 h-4 accent-black">
-                            僅顯示現存頭數 &gt; 0 之批次
-                        </label>
-                        <button onclick="resetNurseryFilters()" class="btn-report py-1 px-3 text-xs">重設條件</button>
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-2">
-                        <label class="btn-report cursor-pointer py-1.5 px-3 text-xs" title="選擇 all_batches.json 以載入最新完整批次資料">
-                            上傳 JSON 更新（all_batches.json）
-                            <input type="file" id="json-file-input" accept=".json,application/json" class="hidden">
-                        </label>
-                    </div>
-                </div>
-
-                <!-- 批次明細表格 -->
-                <div class="overflow-x-auto">
-                    <table class="report-table" id="nursery-batches-table">
-                        <thead>
-                            <tr>
-                                <th class="text-left">場別</th>
-                                <th>批次</th>
-                                <th>欄位</th>
-                                <th>來源</th>
-                                <th>現存頭數 / 入舍頭數</th>
-                                <th>已出售 / 移出頭數</th>
-                                <th>淘汰(D)</th>
-                                <th>即時存活率(%)</th>
-                            </tr>
-                        </thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
-            </section>
-        </main>
-
-        <!-- 頁尾註記 -->
-        <footer class="text-xs text-center mt-6 pt-3 border-t border-black">
-            畜牧場生產數據即時儀表板 ｜ 資料基準日：2026-12-20 ｜ 純黑白 A4 正式列印留存版
-        </footer>
+    <div class="toolbar no-print">
+      <button id="btnSyncNow" type="button">立即同步雙端點</button>
+      <button id="btnExportCsv" type="button">匯出目前分頁 CSV</button>
+      <button id="btnPrint" type="button">列印 A4 黑白報表</button>
     </div>
 
-    <script>
-        // ==========================================
-        // 1. 母豬場確切數據 (5 場)
-        // ==========================================
-        const SOW_FARMS_DATA = [
-            {
-                name: '文政場',
-                date: '2026-12-20',
-                stock: { totalSows: 230, bred: 157, lactating: 24, unbred: 11, gilts: 38, boars: 1 },
-                batches: [
-                    {
-                        period: '2026-11-30 ~ 2026-12-10',
-                        farrowed: 23,
-                        totalBorn: 393, totalBornAvg: '17.09',
-                        liveBorn: 333, liveBornAvg: '14.48',
-                        current: 286, currentAvg: '12.43',
-                        note: ''
-                    },
-                    {
-                        period: '2026-12-14 ~ 2026-12-20',
-                        farrowed: 1,
-                        totalBorn: 13, totalBornAvg: '13.00',
-                        liveBorn: 0, liveBornAvg: '0.00',
-                        current: 285, currentAvg: '-',
-                        note: '早產未結算；現存含前批哺乳累計'
-                    }
-                ]
-            },
-            {
-                name: '秉豐場',
-                date: '2026-12-20',
-                stock: { totalSows: 307, bred: 216, lactating: 35, unbred: 12, gilts: 44, boars: 2 },
-                batches: [
-                    {
-                        period: '2026-11-10 ~ 2026-11-19',
-                        farrowed: 34,
-                        totalBorn: 510, totalBornAvg: '15.00',
-                        liveBorn: 448, liveBornAvg: '13.18',
-                        current: 395, currentAvg: '11.62',
-                        note: ''
-                    },
-                    {
-                        period: '2026-12-02 ~ 2026-12-10',
-                        farrowed: 35,
-                        totalBorn: 502, totalBornAvg: '14.34',
-                        liveBorn: 433, liveBornAvg: '12.37',
-                        current: 367, currentAvg: '10.49',
-                        note: ''
-                    }
-                ]
-            },
-            {
-                name: '上春(黃楷臣)場',
-                date: '2026-12-20',
-                stock: { totalSows: 542, bred: 316, lactating: 113, unbred: 20, gilts: 83, boars: 17 },
-                batches: [
-                    {
-                        period: '2026-11-23 ~ 2026-12-03',
-                        farrowed: 46,
-                        totalBorn: 764, totalBornAvg: '16.61',
-                        liveBorn: 654, liveBornAvg: '14.22',
-                        current: 587, currentAvg: '12.76',
-                        note: ''
-                    },
-                    {
-                        period: '2026-12-15 ~ 2026-12-20',
-                        farrowed: 61,
-                        totalBorn: 910, totalBornAvg: '14.92',
-                        liveBorn: 780, liveBornAvg: '12.79',
-                        current: 734, currentAvg: '12.03',
-                        note: ''
-                    }
-                ]
-            },
-            {
-                name: '鄉福場',
-                date: '2026-12-20',
-                stock: { totalSows: 214, bred: 157, lactating: 33, unbred: 6, gilts: 18, boars: 1 },
-                batches: [
-                    {
-                        period: '2026-11-11 ~ 2026-11-19',
-                        farrowed: 15,
-                        totalBorn: 218, totalBornAvg: '14.53',
-                        liveBorn: 185, liveBornAvg: '12.33',
-                        current: 180, currentAvg: '12.00',
-                        note: ''
-                    },
-                    {
-                        period: '2026-12-03 ~ 2026-12-10',
-                        farrowed: 29,
-                        totalBorn: 441, totalBornAvg: '15.21',
-                        liveBorn: 387, liveBornAvg: '13.34',
-                        current: 362, currentAvg: '12.48',
-                        note: ''
-                    }
-                ]
-            },
-            {
-                name: '易畜場',
-                date: '2026-12-20',
-                stock: { totalSows: 6, bred: 6, lactating: 0, unbred: 0, gilts: 0, boars: 0 },
-                batches: [
-                    {
-                        period: '2026-09-01 ~ 2026-09-17',
-                        farrowed: 5,
-                        totalBorn: 90, totalBornAvg: '18.00',
-                        liveBorn: 58, liveBornAvg: '11.60',
-                        current: 47, currentAvg: '9.40',
-                        note: ''
-                    },
-                    {
-                        period: '2026-10-30 ~ 2026-11-26',
-                        farrowed: 3,
-                        totalBorn: 53, totalBornAvg: '17.67',
-                        liveBorn: 48, liveBornAvg: '16.00',
-                        current: 33, currentAvg: '11.00',
-                        note: ''
-                    }
-                ]
-            }
-        ];
+    <details class="endpoint-box no-print">
+      <summary><strong>GAS 端點設定</strong></summary>
+      <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
+        <label>母豬端點：
+          <input id="sowUrlInput" class="url-input" type="text" />
+        </label>
+        <label>保育肉豬端點：
+          <input id="nurUrlInput" class="url-input" type="text" />
+        </label>
+        <div><button id="btnSaveUrls" type="button">儲存端點並重新同步</button></div>
+      </div>
+    </details>
 
-        // ==========================================
-        // 2. 保育肉豬場彙總與代表性批次數據
-        // ==========================================
-        let NURSERY_SUMMARY_MAP = {
-            '易畜': { batchCount: 8, totalInit: 1682, totalCurrent: 802, totalSellOut: 778, totalDead: 26, survivalRate: 98.5 },
-            '寶田': { batchCount: 19, totalInit: 3895, totalCurrent: 2366, totalSellOut: 1287, totalDead: 62, survivalRate: 98.6 },
-            '文政': { batchCount: 25, totalInit: 5994, totalCurrent: 3178, totalSellOut: 1154, totalDead: 293, survivalRate: 95.8 },
-            '萬福': { batchCount: 4, totalInit: 2318, totalCurrent: 1745, totalSellOut: 528, totalDead: 22, survivalRate: 99.3 },
-            '聖賢': { batchCount: 4, totalInit: 2688, totalCurrent: 2012, totalSellOut: 641, totalDead: 21, survivalRate: 99.2 },
-            '家洪': { batchCount: 7, totalInit: 3860, totalCurrent: 2485, totalSellOut: 803, totalDead: 81, survivalRate: 98.2 },
-            '後庄保育': { batchCount: 5, totalInit: 2911, totalCurrent: 1330, totalSellOut: 1326, totalDead: 97, survivalRate: 96.7 },
-            '後庄肉豬': { batchCount: 7, totalInit: 3281, totalCurrent: 2452, totalSellOut: 758, totalDead: 57, survivalRate: 98.6 },
-            '秉豐': { batchCount: 16, totalInit: 5441, totalCurrent: 3500, totalSellOut: 1072, totalDead: 178, survivalRate: 97.4 }
+    <div class="status-bar" id="statusBar">狀態：初始化中...</div>
+
+    <div class="tabs no-print">
+      <button id="tabSow" class="active" type="button">母豬場（5 場）</button>
+      <button id="tabNursery" type="button">保育肉豬場</button>
+    </div>
+
+    <!-- 母豬場頁面 -->
+    <section id="viewSow">
+      <div class="kpi-grid" id="sowKpis"></div>
+      <div id="sowCards"></div>
+    </section>
+
+    <!-- 保育肉豬場頁面 -->
+    <section id="viewNursery" style="display:none;">
+      <div class="kpi-grid" id="nurKpis"></div>
+      <div class="toolbar no-print">
+        <select id="farmFilter">
+          <option value="">全部場別</option>
+        </select>
+        <input id="searchInput" type="text" placeholder="搜尋場別、欄位、批次、來源..." />
+        <label><input id="onlyActiveCheck" type="checkbox" checked /> 僅顯示現存批次（現存 &gt; 0）</label>
+      </div>
+      <div class="farm-card">
+        <h3>各場現存批次即時存活率與出售紀錄</h3>
+        <table id="nurBatchTable">
+          <thead>
+            <tr>
+              <th data-key="farm">場別</th>
+              <th data-key="pen">欄位</th>
+              <th data-key="batch">批次</th>
+              <th data-key="source">來源</th>
+              <th data-key="survivalRate" class="num">即時存活率 (%)</th>
+              <th data-key="currentHead" class="num">現存 / 入舍</th>
+              <th data-key="soldHead" class="num">已出售</th>
+              <th data-key="outHead" class="num">移出</th>
+              <th data-key="dead" class="num">累計死亡</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const DEFAULT_SOW_URL = 'https://script.google.com/macros/s/AKfycbyF6UQkAf8gxp1Rrz9d-ow2kIbLtP0W0pUtA1lCNwfimXUq-75hTo6TAZQgSo2okcpx/exec';
+    const DEFAULT_NUR_URL = 'https://script.google.com/macros/s/AKfycbycGLBXcWnyYUAqfAJ3rraI1g0g5QZ5dGlWzJa6jRnNbbOwWbkC1m4zGxtlux9ZP72z/exec';
+
+    const KEY_URLS = 'zillion_dual_gas_urls_v1';
+    const KEY_CACHE = 'zillion_dual_gas_cache_v1';
+
+    const SOW_ORDER = ['文政場', '秉豐場', '上春(黃楷臣)場', '鄉福場', '易畜場'];
+
+    const state = {
+      tab: 'sow',
+      sortKey: 'farm',
+      sortAsc: true,
+      sowFarms: {},
+      nurBatches: []
+    };
+
+    const sowInput = document.getElementById('sowUrlInput');
+    const nurInput = document.getElementById('nurUrlInput');
+    const statusBar = document.getElementById('statusBar');
+
+    function setStatus(text) {
+      statusBar.textContent = `狀態：${text}`;
+    }
+
+    function loadUrls() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(KEY_URLS) || '{}');
+        sowInput.value = saved.sow || DEFAULT_SOW_URL;
+        nurInput.value = saved.nur || DEFAULT_NUR_URL;
+      } catch {
+        sowInput.value = DEFAULT_SOW_URL;
+        nurInput.value = DEFAULT_NUR_URL;
+      }
+    }
+
+    function saveUrls() {
+      localStorage.setItem(KEY_URLS, JSON.stringify({
+        sow: sowInput.value.trim() || DEFAULT_SOW_URL,
+        nur: nurInput.value.trim() || DEFAULT_NUR_URL
+      }));
+    }
+
+    function num(v, fallback = 0) {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function unwrapPayload(raw) {
+      if (!raw) return {};
+      if (raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data)) return raw.data;
+      return raw;
+    }
+
+    function normalizeSow(raw) {
+      const p = unwrapPayload(raw);
+      const source = p.sowFarms || p.farms || p;
+      const result = {};
+
+      const entries = Array.isArray(source)
+        ? source.map(item => [item.farm || item.name || item.sheetName || '未命名場', item])
+        : Object.entries(source || {});
+
+      for (const [farmName, f] of entries) {
+        if (!f || typeof f !== 'object') continue;
+        const st = f.status || f.latestStatus || f;
+        const rawBatches = Array.isArray(f.recentBatches)
+          ? f.recentBatches
+          : (Array.isArray(f.batches) ? f.batches : []);
+
+        const recentBatches = rawBatches.slice(-2).map(b => {
+          const sows = Math.round(num(b.sows ?? b.farrowSows ?? b.litters));
+          const totalBorn = Math.round(num(b.totalBorn ?? b.total));
+          const liveBorn = Math.round(num(b.liveBorn ?? b.live));
+          const currentPigs = Math.round(num(b.currentPigs ?? b.aliveCurrent ?? b.current));
+          return {
+            label: b.label || (b.startDate && b.endDate ? `${b.startDate} ~ ${b.endDate}` : (b.batch || '近期批次')),
+            sows,
+            totalBorn,
+            liveBorn,
+            currentPigs,
+            avgTotalBorn: sows > 0 ? num(b.avgTotalBorn ?? (totalBorn / sows)).toFixed(2) : '0.00',
+            avgLiveBorn: sows > 0 ? num(b.avgLiveBorn ?? (liveBorn / sows)).toFixed(2) : '0.00',
+            avgCurrentPigs: sows > 0 ? num(b.avgCurrentPigs ?? (currentPigs / sows)).toFixed(2) : '0.00'
+          };
+        });
+
+        result[farmName] = {
+          statusDate: st.date || f.latestDate || '-',
+          totalSows: Math.round(num(st.totalSows ?? st.sowsTotal)),
+          matedSows: Math.round(num(st.matedSows ?? st.mated)),
+          lactatingSows: Math.round(num(st.lactatingSows ?? st.lactating)),
+          unmatedSows: Math.round(num(st.unmatedSows ?? st.openSows)),
+          gilts: Math.round(num(st.gilts ?? st.newGilts ?? st.gilt)),
+          boars: Math.round(num(st.boars)),
+          recentBatches
         };
+      }
+      return result;
+    }
 
-        let NURSERY_BATCHES = [
-            // 易畜
-            { farm: '易畜', batch: '0716', pen: 'B', source: '鄉福', currentHead: 0, initHead: 325, outSell: 312, dead: 6, survivalRate: 98.2 },
-            { farm: '易畜', batch: '0716', pen: 'C', source: '秉豐', currentHead: 0, initHead: 157, outSell: 117, dead: 2, survivalRate: 98.7 },
-            { farm: '易畜', batch: '1008', pen: 'B', source: '鄉福', currentHead: 307, initHead: 310, outSell: 0, dead: 3, survivalRate: 99.0 },
-            { farm: '易畜', batch: '1008', pen: 'C', source: '秉豐', currentHead: 80, initHead: 90, outSell: 0, dead: 10, survivalRate: 88.9 },
-            { farm: '易畜', batch: '1008', pen: 'B', source: '鄉福', currentHead: 13, initHead: 310, outSell: 289, dead: 0, survivalRate: 100.0 },
-            { farm: '易畜', batch: '1008', pen: 'C', source: '秉豐', currentHead: 20, initHead: 90, outSell: 60, dead: 0, survivalRate: 100.0 },
-            // 寶田
-            { farm: '寶田', batch: '0625', pen: 'A', source: '文政', currentHead: 0, initHead: 164, outSell: 113, dead: 1, survivalRate: 99.4 },
-            { farm: '寶田', batch: '0625', pen: '-', source: '鄉福', currentHead: 0, initHead: 310, outSell: 271, dead: 4, survivalRate: 98.7 },
-            { farm: '寶田', batch: '0806', pen: 'C', source: '鄉福', currentHead: 308, initHead: 317, outSell: 0, dead: 3, survivalRate: 99.1 },
-            { farm: '寶田', batch: '0917', pen: 'B', source: '鄉福', currentHead: 231, initHead: 231, outSell: 0, dead: 0, survivalRate: 100.0 },
-            { farm: '寶田', batch: '0917', pen: 'B', source: '文政', currentHead: 257, initHead: 287, outSell: 0, dead: 16, survivalRate: 94.4 },
-            { farm: '寶田', batch: '0917', pen: 'B', source: '易畜', currentHead: 47, initHead: 47, outSell: 0, dead: 0, survivalRate: 100.0 },
-            { farm: '寶田', batch: '1029', pen: 'C', source: '鄉福', currentHead: 174, initHead: 174, outSell: 0, dead: 0, survivalRate: 100.0 },
-            { farm: '寶田', batch: '1210', pen: 'B', source: '鄉福', currentHead: 179, initHead: 180, outSell: 0, dead: 1, survivalRate: 99.7 },
-            { farm: '寶田', batch: '1210', pen: 'B', source: '文政', currentHead: 157, initHead: 159, outSell: 0, dead: 2, survivalRate: 99.4 },
-            // 文政
-            { farm: '文政', batch: '0716', pen: 'A', source: '-', currentHead: 16, initHead: 133, outSell: 84, dead: 5, survivalRate: 96.2 },
-            { farm: '文政', batch: '0723', pen: 'A', source: '易畜', currentHead: 19, initHead: 142, outSell: 86, dead: 6, survivalRate: 95.8 },
-            { farm: '文政', batch: '0827', pen: 'B', source: '鄉福', currentHead: 331, initHead: 340, outSell: 0, dead: 8, survivalRate: 97.6 },
-            { farm: '文政', batch: '0827', pen: 'C', source: '-', currentHead: 198, initHead: 220, outSell: 0, dead: 21, survivalRate: 90.5 },
-            { farm: '文政', batch: '0806', pen: 'D', source: '-', currentHead: 246, initHead: 253, outSell: 0, dead: 3, survivalRate: 98.8 },
-            { farm: '文政', batch: '1029', pen: 'D', source: '-', currentHead: 134, initHead: 215, outSell: 0, dead: 60, survivalRate: 72.1 },
-            { farm: '文政', batch: '1008', pen: 'A', source: '-', currentHead: 234, initHead: 254, outSell: 0, dead: 8, survivalRate: 96.9 },
-            { farm: '文政', batch: '1119', pen: 'B', source: '鄉福', currentHead: 213, initHead: 240, outSell: 0, dead: 25, survivalRate: 89.6 },
-            { farm: '文政', batch: '1119', pen: 'C', source: '-', currentHead: 183, initHead: 279, outSell: 0, dead: 79, survivalRate: 71.7 },
-            // 萬福
-            { farm: '萬福', batch: '0910', pen: '上春', source: '-', currentHead: 542, initHead: 548, outSell: 0, dead: 6, survivalRate: 98.9 },
-            { farm: '萬福', batch: '0910', pen: '上春', source: '-', currentHead: 0, initHead: 548, outSell: 528, dead: 3, survivalRate: 99.5 },
-            { farm: '萬福', batch: '1203', pen: '上春', source: '-', currentHead: 665, initHead: 674, outSell: 0, dead: 9, survivalRate: 99.3 },
-            // 聖賢
-            { farm: '聖賢', batch: '0820', pen: '上春', source: '-', currentHead: 646, initHead: 654, outSell: 0, dead: 6, survivalRate: 99.1 },
-            { farm: '聖賢', batch: '0820', pen: '上春', source: '-', currentHead: 0, initHead: 654, outSell: 641, dead: 5, survivalRate: 99.2 },
-            { farm: '聖賢', batch: '1112', pen: '上春', source: '-', currentHead: 686, initHead: 690, outSell: 0, dead: 4, survivalRate: 99.4 },
-            { farm: '聖賢', batch: '1112', pen: '上春', source: '-', currentHead: 680, initHead: 690, outSell: 0, dead: 6, survivalRate: 99.1 },
-            // 家洪
-            { farm: '家洪', batch: '0730', pen: '-', source: '上春', currentHead: 430, initHead: 668, outSell: 206, dead: 23, survivalRate: 96.6 },
-            { farm: '家洪', batch: '0730', pen: '-', source: '易畜', currentHead: 0, initHead: 185, outSell: 174, dead: 2, survivalRate: 98.9 },
-            { farm: '家洪', batch: '1022', pen: '-', source: '-', currentHead: 711, initHead: 718, outSell: 0, dead: 7, survivalRate: 99.5 },
-            { farm: '家洪', batch: '1022', pen: '-', source: '-', currentHead: 668, initHead: 718, outSell: 0, dead: 8, survivalRate: 98.9 },
-            // 後庄保育
-            { farm: '後庄保育', batch: '0709', pen: '上春', source: '-', currentHead: 0, initHead: 796, outSell: 622, dead: 67, survivalRate: 91.6 },
-            { farm: '後庄保育', batch: '0702', pen: '易畜', source: '-', currentHead: 0, initHead: 60, outSell: 48, dead: 2, survivalRate: 96.7 },
-            { farm: '後庄保育', batch: '1001', pen: '上春', source: '-', currentHead: 667, initHead: 685, outSell: 0, dead: 18, survivalRate: 97.4 },
-            { farm: '後庄保育', batch: '1001', pen: '上春', source: '-', currentHead: 0, initHead: 685, outSell: 656, dead: 7, survivalRate: 99.0 },
-            // 後庄肉豬
-            { farm: '後庄肉豬', batch: '0305', pen: '聖賢', source: '-', currentHead: 0, initHead: 341, outSell: 225, dead: 34, survivalRate: 90.0 },
-            { farm: '後庄肉豬', batch: '0319', pen: '下蚶', source: '-', currentHead: 54, initHead: 510, outSell: 533, dead: 6, survivalRate: 98.8 },
-            { farm: '後庄肉豬', batch: '0820', pen: '聖賢', source: '-', currentHead: 616, initHead: 630, outSell: 0, dead: 4, survivalRate: 99.4 },
-            { farm: '後庄肉豬', batch: '0910', pen: '萬福', source: '-', currentHead: 265, initHead: 270, outSell: 0, dead: 1, survivalRate: 99.6 },
-            // 秉豐
-            { farm: '秉豐', batch: '0625', pen: 'C', source: '-', currentHead: 0, initHead: 219, outSell: 59, dead: 0, survivalRate: 100.0 },
-            { farm: '秉豐', batch: '0806', pen: 'B', source: '-', currentHead: 293, initHead: 323, outSell: 0, dead: 12, survivalRate: 96.3 },
-            { farm: '秉豐', batch: '0827', pen: 'A', source: '-', currentHead: 427, initHead: 435, outSell: 0, dead: 8, survivalRate: 98.2 },
-            { farm: '秉豐', batch: '0917', pen: 'C', source: '-', currentHead: 326, initHead: 354, outSell: 0, dead: 18, survivalRate: 94.9 },
-            { farm: '秉豐', batch: '1029', pen: 'B', source: '-', currentHead: 288, initHead: 353, outSell: 0, dead: 65, survivalRate: 81.6 },
-            { farm: '秉豐', batch: '1119', pen: 'A', source: '-', currentHead: 199, initHead: 214, outSell: 0, dead: 5, survivalRate: 97.7 },
-            { farm: '秉豐', batch: '1210', pen: 'C', source: '-', currentHead: 364, initHead: 368, outSell: 0, dead: 4, survivalRate: 99.5 }
-        ];
-
-        // 狀態變數
-        let currentTab = 'sow';
-        const fmtInt = (n) => Number(n ?? 0).toLocaleString('zh-TW');
-        const fmtDec = (n, d = 1) => Number(n ?? 0).toFixed(d);
-
-        // ==========================================
-        // 3. 提示訊息與分頁切換
-        // ==========================================
-        function showBanner(msg) {
-            document.getElementById('status-banner-text').textContent = msg;
-            document.getElementById('status-banner').classList.remove('hidden');
+    function normalizeNursery(raw) {
+      const p = unwrapPayload(raw);
+      let list = [];
+      if (Array.isArray(p.batches)) {
+        list = p.batches;
+      } else if (Array.isArray(p)) {
+        list = p;
+      } else if (p.farms && typeof p.farms === 'object') {
+        for (const [farmName, fVal] of Object.entries(p.farms)) {
+          const arr = Array.isArray(fVal) ? fVal : (fVal.batches || []);
+          arr.forEach(b => list.push({ farm: farmName, ...b }));
         }
-        function hideBanner() {
-            document.getElementById('status-banner').classList.add('hidden');
+      }
+
+      return list.map(b => {
+        const initHead = Math.round(num(b.initHead ?? b.initialHead ?? b.入舍頭數));
+        const inHead = Math.round(num(b.in ?? b.inHead ?? b.移入));
+        const currentHead = Math.round(num(b.currentHead ?? b.current ?? b.現存頭數));
+        const soldHead = Math.round(num(b.soldHead ?? b.sold ?? b.出售));
+        const outHead = Math.round(num(b.outHead ?? b.out ?? b.移出));
+        const dead = Math.round(num(b.dead ?? b.deaths ?? b.死亡));
+        const denom = initHead + inHead;
+        const calcSurv = denom > 0 ? ((1 - dead / denom) * 100).toFixed(1) : '100.0';
+        const survVal = b.survivalRate !== undefined && b.survivalRate !== null
+          ? num(b.survivalRate, Number(calcSurv)).toFixed(1)
+          : calcSurv;
+
+        return {
+          farm: String(b.farm || b.farmName || '-').trim(),
+          pen: String(b.pen || b.欄位 || '-').trim(),
+          batch: String(b.batch || b.批次 || '-').trim(),
+          source: String(b.source || b.來源 || '-').trim(),
+          initHead,
+          inHead,
+          currentHead,
+          soldHead,
+          outHead,
+          dead,
+          survivalRate: Number(survVal)
+        };
+      });
+    }
+
+    async function fetchJson(url) {
+      const sep = url.includes('?') ? '&' : '?';
+      const res = await fetch(`${url}${sep}t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    async function syncAll() {
+      saveUrls();
+      const sowUrl = sowInput.value.trim();
+      const nurUrl = nurInput.value.trim();
+      setStatus('正在同步母豬與保育肉豬端點...');
+
+      const [sowRes, nurRes] = await Promise.allSettled([
+        fetchJson(sowUrl),
+        fetchJson(nurUrl)
+      ]);
+
+      const msgs = [];
+      if (sowRes.status === 'fulfilled') {
+        state.sowFarms = normalizeSow(sowRes.value);
+        msgs.push('母豬端點成功');
+      } else {
+        msgs.push(`母豬端點失敗（${sowRes.reason.message}）`);
+      }
+
+      if (nurRes.status === 'fulfilled') {
+        state.nurBatches = normalizeNursery(nurRes.value);
+        msgs.push('保育肉豬端點成功');
+      } else {
+        msgs.push(`保育肉豬端點失敗（${nurRes.reason.message}）`);
+      }
+
+      const nowIso = new Date().toISOString();
+      if (sowRes.status === 'fulfilled' || nurRes.status === 'fulfilled') {
+        localStorage.setItem(KEY_CACHE, JSON.stringify({
+          updatedAt: nowIso,
+          sowFarms: state.sowFarms,
+          nurBatches: state.nurBatches
+        }));
+        document.getElementById('syncTime').textContent = `最後同步：${new Date(nowIso).toLocaleString('zh-TW')}`;
+      }
+
+      setStatus(msgs.join('；'));
+      renderAll();
+    }
+
+    function loadCache() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(KEY_CACHE) || 'null');
+        if (!raw) return;
+        state.sowFarms = raw.sowFarms || {};
+        state.nurBatches = raw.nurBatches || [];
+        if (raw.updatedAt) {
+          document.getElementById('syncTime').textContent = `快取時間：${new Date(raw.updatedAt).toLocaleString('zh-TW')}`;
         }
+      } catch {}
+    }
 
-        function switchTab(tab) {
-            currentTab = tab;
-            const sowPanel = document.getElementById('panel-sow');
-            const nurseryPanel = document.getElementById('panel-nursery');
-            const sowBtn = document.getElementById('tab-btn-sow');
-            const nurseryBtn = document.getElementById('tab-btn-nursery');
-            const pageLabel = document.getElementById('current-page-label');
+    function renderSow() {
+      const farms = state.sowFarms || {};
+      const keys = [
+        ...SOW_ORDER.filter(k => Object.prototype.hasOwnProperty.call(farms, k)),
+        ...Object.keys(farms).filter(k => !SOW_ORDER.includes(k))
+      ];
 
-            if (tab === 'sow') {
-                sowPanel.classList.remove('hidden');
-                nurseryPanel.classList.add('hidden');
-                sowBtn.classList.add('active');
-                nurseryBtn.classList.remove('active');
-                pageLabel.textContent = '母豬場';
-            } else {
-                sowPanel.classList.add('hidden');
-                nurseryPanel.classList.remove('hidden');
-                sowBtn.classList.remove('active');
-                nurseryBtn.classList.add('active');
-                pageLabel.textContent = '保育肉豬場';
-            }
-            hideBanner();
-        }
+      let totSows = 0, totMated = 0, totLact = 0, totGilts = 0, totLitters = 0, totBorn = 0, totLive = 0;
 
-        // ==========================================
-        // 4. 渲染分頁一：母豬場卡片
-        // ==========================================
-        function renderSowFarms() {
-            const container = document.getElementById('sow-cards-container');
-            container.innerHTML = SOW_FARMS_DATA.map(farm => {
-                const s = farm.stock;
-                const batchRows = farm.batches.map(b => `
-                    <tr>
-                        <td class="center font-bold whitespace-nowrap">${b.period}</td>
-                        <td class="num">${fmtInt(b.farrowed)}</td>
-                        <td class="num">${fmtInt(b.totalBorn)} <span class="text-xs">(窩均 ${b.totalBornAvg})</span></td>
-                        <td class="num">${fmtInt(b.liveBorn)} <span class="text-xs">(窩均 ${b.liveBornAvg})</span></td>
-                        <td class="num">${fmtInt(b.current)} ${b.currentAvg !== '-' ? `<span class="text-xs">(窩均 ${b.currentAvg})</span>` : ''}</td>
-                        <td class="left text-xs">${b.note || '-'}</td>
-                    </tr>
-                `).join('');
+      const cardsHtml = keys.map(name => {
+        const f = farms[name];
+        totSows += f.totalSows;
+        totMated += f.matedSows;
+        totLact += f.lactatingSows;
+        totGilts += f.gilts;
 
-                return `
-                    <article class="report-box p-4">
-                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b-2 border-black pb-2 mb-3 gap-1">
-                            <h2 class="text-lg font-bold">${farm.name}</h2>
-                            <span class="text-xs font-bold">資料基準日：${farm.date}</span>
-                        </div>
+        const batchRows = (f.recentBatches || []).map(b => {
+          totLitters += b.sows;
+          totBorn += b.totalBorn;
+          totLive += b.liveBorn;
+          return `
+            <tr>
+              <td>${b.label}</td>
+              <td class="num">${b.sows}</td>
+              <td class="num">${b.totalBorn}</td>
+              <td class="num">${b.avgTotalBorn}</td>
+              <td class="num">${b.liveBorn}</td>
+              <td class="num">${b.avgLiveBorn}</td>
+              <td class="num">${b.currentPigs}</td>
+              <td class="num">${b.avgCurrentPigs}</td>
+            </tr>
+          `;
+        }).join('');
 
-                        <!-- 1. 最新在養頭數狀態表格 -->
-                        <div class="mb-4">
-                            <div class="text-xs font-bold mb-1">1. 最新在養母豬及女豬頭數狀態</div>
-                            <div class="overflow-x-auto">
-                                <table class="report-table">
-                                    <thead>
-                                        <tr>
-                                            <th>全場總母豬數</th>
-                                            <th>已配種母豬數</th>
-                                            <th>哺乳母豬數</th>
-                                            <th>未配種母豬數</th>
-                                            <th>新女豬</th>
-                                            <th>公豬數</th>
-                                            <th>資料日期</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td class="num font-bold">${fmtInt(s.totalSows)}</td>
-                                            <td class="num">${fmtInt(s.bred)}</td>
-                                            <td class="num">${fmtInt(s.lactating)}</td>
-                                            <td class="num">${fmtInt(s.unbred)}</td>
-                                            <td class="num">${fmtInt(s.gilts)}</td>
-                                            <td class="num">${fmtInt(s.boars)}</td>
-                                            <td class="center">${farm.date}</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <!-- 2. 最近一至兩批繁殖成績表格 -->
-                        <div>
-                            <div class="text-xs font-bold mb-1">2. 最近一至兩批繁殖成績</div>
-                            <div class="overflow-x-auto">
-                                <table class="report-table">
-                                    <thead>
-                                        <tr>
-                                            <th>批次期間</th>
-                                            <th>分娩母豬窩數</th>
-                                            <th>總仔數（頭／窩均）</th>
-                                            <th>活仔數（頭／窩均）</th>
-                                            <th>現存仔豬頭數（頭／窩均）</th>
-                                            <th>備註</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        ${batchRows}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </article>
-                `;
-            }).join('');
-        }
-
-        // ==========================================
-        // 5. 渲染分頁二：保育肉豬場彙總與批次明細
-        // ==========================================
-        function renderNurserySummary() {
-            const tbody = document.querySelector('#nursery-summary-table tbody');
-            const farmNames = Object.keys(NURSERY_SUMMARY_MAP);
-
-            let totalBatch = 0, totalInit = 0, totalCurrent = 0, totalSell = 0, totalDead = 0;
-
-            const rowsHtml = farmNames.map(name => {
-                const s = NURSERY_SUMMARY_MAP[name];
-                totalBatch += Number(s.batchCount || 0);
-                totalInit += Number(s.totalInit || 0);
-                totalCurrent += Number(s.totalCurrent || 0);
-                totalSell += Number(s.totalSellOut || 0);
-                totalDead += Number(s.totalDead || 0);
-                const isLow = Number(s.survivalRate) < 95.0;
-
-                return `
-                    <tr>
-                        <td class="left font-bold">${name}</td>
-                        <td class="num">${fmtInt(s.batchCount)}</td>
-                        <td class="num">${fmtInt(s.totalInit)}</td>
-                        <td class="num">${fmtInt(s.totalCurrent)}</td>
-                        <td class="num">${fmtInt(s.totalSellOut)}</td>
-                        <td class="num">${fmtInt(s.totalDead)}</td>
-                        <td class="num font-bold">${fmtDec(s.survivalRate, 1)}%${isLow ? ' *' : ''}</td>
-                    </tr>
-                `;
-            }).join('');
-
-            const weightedSurvival = totalInit > 0
-                ? (((totalInit - totalDead) / totalInit) * 100)
-                : 0;
-
-            tbody.innerHTML = rowsHtml + `
-                <tr class="summary-row">
-                    <td class="left">合計／概算平均</td>
-                    <td class="num">${fmtInt(totalBatch)}</td>
-                    <td class="num">${fmtInt(totalInit)}</td>
-                    <td class="num">${fmtInt(totalCurrent)}</td>
-                    <td class="num">${fmtInt(totalSell)}</td>
-                    <td class="num">${fmtInt(totalDead)}</td>
-                    <td class="num">${fmtDec(weightedSurvival, 1)}%</td>
+        return `
+          <div class="farm-card">
+            <h3>${name}（最新在養日期：${f.statusDate}）</h3>
+            <div class="status-line">
+              在養總母豬：<strong>${f.totalSows}</strong> ｜
+              新女豬：<strong>${f.gilts}</strong> ｜
+              已配種：${f.matedSows} ｜
+              哺乳：${f.lactatingSows} ｜
+              未配種：${f.unmatedSows} ｜
+              公豬：${f.boars}
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>近批次區間</th>
+                  <th class="num">分娩窩數</th>
+                  <th class="num">總仔</th>
+                  <th class="num">總仔均</th>
+                  <th class="num">活仔</th>
+                  <th class="num">活仔均</th>
+                  <th class="num">現存頭數</th>
+                  <th class="num">現存均</th>
                 </tr>
-            `;
+              </thead>
+              <tbody>${batchRows || '<tr><td colspan="8">尚無分娩批次資料</td></tr>'}</tbody>
+            </table>
+          </div>
+        `;
+      }).join('');
 
-            // 更新篩選下拉選單
-            const select = document.getElementById('nursery-farm-filter');
-            const prevVal = select.value;
-            select.innerHTML = `<option value="全部">全部場別</option>` +
-                farmNames.map(n => `<option value="${n}">${n}</option>`).join('');
-            if (farmNames.includes(prevVal)) {
-                select.value = prevVal;
-            }
-        }
+      const avgTotal = totLitters > 0 ? (totBorn / totLitters).toFixed(2) : '0.00';
+      const avgLive = totLitters > 0 ? (totLive / totLitters).toFixed(2) : '0.00';
 
-        function getFilteredNurseryBatches() {
-            const farmVal = document.getElementById('nursery-farm-filter').value;
-            const kw = document.getElementById('nursery-search-input').value.trim().toLowerCase();
-            const onlyCurrent = document.getElementById('nursery-only-current').checked;
+      document.getElementById('sowKpis').innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">在養總母豬</div><div class="kpi-value">${totSows}</div></div>
+        <div class="kpi-card"><div class="kpi-label">新女豬存欄</div><div class="kpi-value">${totGilts}</div></div>
+        <div class="kpi-card"><div class="kpi-label">已配種／哺乳</div><div class="kpi-value">${totMated} / ${totLact}</div></div>
+        <div class="kpi-card"><div class="kpi-label">近批總仔均／活仔均</div><div class="kpi-value">${avgTotal} / ${avgLive}</div></div>
+      `;
+      document.getElementById('sowCards').innerHTML = cardsHtml || '<div class="farm-card">尚無母豬場資料</div>';
+    }
 
-            return NURSERY_BATCHES.filter(b => {
-                if (farmVal !== '全部' && b.farm !== farmVal) return false;
-                if (onlyCurrent && Number(b.currentHead) <= 0) return false;
-                if (kw) {
-                    const hay = `${b.farm} ${b.batch} ${b.pen} ${b.source}`.toLowerCase();
-                    if (!hay.includes(kw)) return false;
-                }
-                return true;
-            });
-        }
+    function renderNursery() {
+      const all = state.nurBatches || [];
+      const farmNames = [...new Set(all.map(b => b.farm).filter(Boolean))];
+      const filterEl = document.getElementById('farmFilter');
+      const prev = filterEl.value;
+      filterEl.innerHTML = '<option value="">全部場別</option>' + farmNames.map(n => `<option value="${n}">${n}</option>`).join('');
+      if (farmNames.includes(prev)) filterEl.value = prev;
 
-        function renderNurseryBatches() {
-            const rows = getFilteredNurseryBatches();
-            document.getElementById('nursery-display-count').textContent = fmtInt(rows.length);
-            document.getElementById('nursery-total-count').textContent = fmtInt(NURSERY_BATCHES.length);
+      const onlyActive = document.getElementById('onlyActiveCheck').checked;
+      const selectedFarm = filterEl.value;
+      const kw = document.getElementById('searchInput').value.trim().toLowerCase();
 
-            const tbody = document.querySelector('#nursery-batches-table tbody');
-            if (rows.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="center py-4 font-bold">查無符合條件之批次資料</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = rows.map(b => {
-                const isLow = Number(b.survivalRate) < 95.0;
-                const survivalHtml = isLow
-                    ? `<strong>${fmtDec(b.survivalRate, 1)}% *</strong>`
-                    : `${fmtDec(b.survivalRate, 1)}%`;
-
-                const outSellText = Number(b.outSell) > 0
-                    ? `<span class="font-bold">${fmtInt(b.outSell)}</span>`
-                    : '0';
-
-                return `
-                    <tr>
-                        <td class="left font-bold">${b.farm}</td>
-                        <td class="center font-bold">${b.batch}</td>
-                        <td class="center">${b.pen ?? '-'}</td>
-                        <td class="center">${b.source ?? '-'}</td>
-                        <td class="num font-bold">${fmtInt(b.currentHead)} / ${fmtInt(b.initHead)}</td>
-                        <td class="num">${outSellText}</td>
-                        <td class="num">${isLow ? `<strong>${fmtInt(b.dead)}</strong>` : fmtInt(b.dead)}</td>
-                        <td class="num">${survivalHtml}</td>
-                    </tr>
-                `;
-            }).join('');
-        }
-
-        function resetNurseryFilters() {
-            document.getElementById('nursery-farm-filter').value = '全部';
-            document.getElementById('nursery-search-input').value = '';
-            document.getElementById('nursery-only-current').checked = false;
-            renderNurseryBatches();
-        }
-
-        // ==========================================
-        // 6. 上傳 JSON (all_batches.json) 更新資料
-        // ==========================================
-        document.getElementById('json-file-input').addEventListener('change', function (e) {
-            const file = e.target.files[0];
-            if (!file) return;
-
-            const reader = new FileReader();
-            reader.onload = function (evt) {
-                try {
-                    const data = JSON.parse(evt.target.result);
-                    if (data && data.summary && Array.isArray(data.batches)) {
-                        NURSERY_SUMMARY_MAP = data.summary;
-                        NURSERY_BATCHES = data.batches;
-                        renderNurserySummary();
-                        renderNurseryBatches();
-                        showBanner(`成功載入 ${file.name}，已更新 ${data.batches.length} 筆批次與各場彙總數據。`);
-                    } else if (Array.isArray(data)) {
-                        NURSERY_BATCHES = data;
-                        renderNurseryBatches();
-                        showBanner(`成功載入 ${file.name}，已更新 ${data.length} 筆批次明細。`);
-                    } else {
-                        showBanner('JSON 格式不符合預期：需包含 summary 與 batches 陣列。');
-                    }
-                } catch (err) {
-                    showBanner('JSON 解析失敗，請確認檔案編碼與格式是否正確。');
-                }
-            };
-            reader.readAsText(file, 'utf-8');
-            // 清空 value 以便重複選擇同一檔案
-            e.target.value = '';
+      const filtered = all
+        .filter(b => (!onlyActive || b.currentHead > 0))
+        .filter(b => (!selectedFarm || b.farm === selectedFarm))
+        .filter(b => !kw || `${b.farm} ${b.pen} ${b.batch} ${b.source}`.toLowerCase().includes(kw))
+        .sort((a, b) => {
+          const va = a[state.sortKey], vb = b[state.sortKey];
+          if (typeof va === 'number' && typeof vb === 'number') return state.sortAsc ? va - vb : vb - va;
+          return state.sortAsc
+            ? String(va).localeCompare(String(vb), 'zh-Hant')
+            : String(vb).localeCompare(String(va), 'zh-Hant');
         });
 
-        // ==========================================
-        // 7. 匯出當前頁 CSV (UTF-8 BOM)
-        // ==========================================
-        function exportCurrentTabCSV() {
-            const lines = [];
-            let filename = '';
+      const activePool = onlyActive ? all.filter(b => b.currentHead > 0) : all;
+      const sumCurr = activePool.reduce((a, b) => a + b.currentHead, 0);
+      const sumInit = activePool.reduce((a, b) => a + b.initHead, 0);
+      const sumSold = activePool.reduce((a, b) => a + b.soldHead, 0);
+      const sumDead = activePool.reduce((a, b) => a + b.dead, 0);
+      const sumDenom = activePool.reduce((a, b) => a + b.initHead + b.inHead, 0);
+      const poolSurv = sumDenom > 0 ? ((1 - sumDead / sumDenom) * 100).toFixed(1) : '100.0';
 
-            if (currentTab === 'sow') {
-                filename = '母豬場即時成績與在養狀態_2026-12-20.csv';
-                lines.push('場名,資料日期,全場總母豬數,已配種母豬數,哺乳母豬數,未配種母豬數,新女豬,公豬數,批次期間,分娩母豬窩數,總仔數,總仔窩均,活仔數,活仔窩均,現存仔豬頭數,現存窩均,備註');
-                SOW_FARMS_DATA.forEach(farm => {
-                    const s = farm.stock;
-                    farm.batches.forEach(b => {
-                        lines.push([
-                            farm.name, farm.date, s.totalSows, s.bred, s.lactating, s.unbred, s.gilts, s.boars,
-                            `"${b.period}"`, b.farrowed, b.totalBorn, b.totalBornAvg, b.liveBorn, b.liveBornAvg,
-                            b.current, b.currentAvg, `"${b.note || ''}"`
-                        ].join(','));
-                    });
-                });
-            } else {
-                filename = '保育肉豬場各批次即時存活率_2026-12-20.csv';
-                lines.push('場別,批次,欄位,來源,現存頭數,入舍頭數,已出售/移出頭數,淘汰(D),即時存活率(%)');
-                const rows = getFilteredNurseryBatches();
-                rows.forEach(b => {
-                    const flag = Number(b.survivalRate) < 95.0 ? ' *' : '';
-                    lines.push([
-                        b.farm, `"${b.batch}"`, `"${b.pen ?? '-'}"`, `"${b.source ?? '-'}"`,
-                        b.currentHead, b.initHead, b.outSell, b.dead, `${fmtDec(b.survivalRate, 1)}%${flag}`
-                    ].join(','));
-                });
-            }
+      document.getElementById('nurKpis').innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">顯示批次數</div><div class="kpi-value">${filtered.length}</div></div>
+        <div class="kpi-card"><div class="kpi-label">現存／入舍頭數</div><div class="kpi-value">${sumCurr} / ${sumInit}</div></div>
+        <div class="kpi-card"><div class="kpi-label">累計出售頭數</div><div class="kpi-value">${sumSold}</div></div>
+        <div class="kpi-card"><div class="kpi-label">整體即時存活率</div><div class="kpi-value">${poolSurv}%</div></div>
+      `;
 
-            const csvContent = '\uFEFF' + lines.join('\n');
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.setAttribute('href', url);
-            a.setAttribute('download', filename);
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-        }
+      document.querySelector('#nurBatchTable tbody').innerHTML = filtered.map(b => {
+        const alertClass = b.survivalRate < 95 ? 'alert-flag' : '';
+        const soldText = b.soldHead > 0 ? `${b.soldHead} 頭` : '無';
+        return `
+          <tr>
+            <td>${b.farm}</td>
+            <td>${b.pen}</td>
+            <td>${b.batch}</td>
+            <td>${b.source}</td>
+            <td class="num ${alertClass}">${b.survivalRate.toFixed(1)}%${b.survivalRate < 95 ? ' *' : ''}</td>
+            <td class="num">${b.currentHead} / ${b.initHead}</td>
+            <td class="num">${soldText}</td>
+            <td class="num">${b.outHead}</td>
+            <td class="num">${b.dead}</td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="9">查無符合條件的批次</td></tr>';
+    }
 
-        // ==========================================
-        // 8. 初始化
-        // ==========================================
-        window.addEventListener('DOMContentLoaded', () => {
-            renderSowFarms();
-            renderNurserySummary();
-            renderNurseryBatches();
+    function renderAll() {
+      renderSow();
+      renderNursery();
+    }
 
-            document.getElementById('nursery-farm-filter').addEventListener('change', renderNurseryBatches);
-            document.getElementById('nursery-search-input').addEventListener('input', renderNurseryBatches);
-            document.getElementById('nursery-only-current').addEventListener('change', renderNurseryBatches);
+    function switchTab(tab) {
+      state.tab = tab;
+      document.getElementById('viewSow').style.display = tab === 'sow' ? '' : 'none';
+      document.getElementById('viewNursery').style.display = tab === 'nursery' ? '' : 'none';
+      document.getElementById('tabSow').classList.toggle('active', tab === 'sow');
+      document.getElementById('tabNursery').classList.toggle('active', tab === 'nursery');
+    }
+
+    function exportCsv() {
+      let rows = [];
+      let filename = '';
+      if (state.tab === 'sow') {
+        rows = [['場別', '在養日期', '總母豬', '新女豬', '已配種', '哺乳', '未配種', '公豬', '批次區間', '分娩窩數', '總仔', '總仔均', '活仔', '活仔均', '現存頭數', '現存均']];
+        Object.entries(state.sowFarms).forEach(([farm, f]) => {
+          const batches = f.recentBatches.length ? f.recentBatches : [{}];
+          batches.forEach(b => {
+            rows.push([
+              farm, f.statusDate, f.totalSows, f.gilts, f.matedSows, f.lactatingSows, f.unmatedSows, f.boars,
+              b.label || '', b.sows ?? '', b.totalBorn ?? '', b.avgTotalBorn ?? '', b.liveBorn ?? '', b.avgLiveBorn ?? '', b.currentPigs ?? '', b.avgCurrentPigs ?? ''
+            ]);
+          });
         });
-    </script>
+        filename = `母豬場成績_${new Date().toISOString().slice(0, 10)}.csv`;
+      } else {
+        rows = [['場別', '欄位', '批次', '來源', '即時存活率(%)', '現存頭數', '入舍頭數', '已出售', '移出', '累計死亡']];
+        state.nurBatches.forEach(b => {
+          rows.push([b.farm, b.pen, b.batch, b.source, b.survivalRate, b.currentHead, b.initHead, b.soldHead, b.outHead, b.dead]);
+        });
+        filename = `保育肉豬場批次成績_${new Date().toISOString().slice(0, 10)}.csv`;
+      }
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    document.getElementById('tabSow').onclick = () => switchTab('sow');
+    document.getElementById('tabNursery').onclick = () => switchTab('nursery');
+    document.getElementById('btnSyncNow').onclick = syncAll;
+    document.getElementById('btnSaveUrls').onclick = syncAll;
+    document.getElementById('btnExportCsv').onclick = exportCsv;
+    document.getElementById('btnPrint').onclick = () => window.print();
+    document.getElementById('farmFilter').onchange = renderNursery;
+    document.getElementById('searchInput').oninput = renderNursery;
+    document.getElementById('onlyActiveCheck').onchange = renderNursery;
+
+    document.querySelectorAll('#nurBatchTable th[data-key]').forEach(th => {
+      th.onclick = () => {
+        const key = th.dataset.key;
+        state.sortAsc = state.sortKey === key ? !state.sortAsc : true;
+        state.sortKey = key;
+        renderNursery();
+      };
+    });
+
+    loadUrls();
+    loadCache();
+    renderAll();
+    syncAll();
+  </script>
 </body>
 </html>
